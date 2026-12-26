@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+python-dotenv
+scikit-learn>=1.10
+pandas
+numpy
+matplotlib
+pytest
+httpx

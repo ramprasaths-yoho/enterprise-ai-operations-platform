@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operations desk</title>
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#14232e;--line:#cdd8df;--nav:#123c4a;--go:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a21;--card:#182730;--ink:#e6eef2;--line:#31454f;--nav:#0a2a35;--go:#14877d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif;display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{background:var(--nav);color:#fff;padding:20px 14px}h1{font-size:19px;margin:0 0 20px}
+nav button{display:block;width:100%;text-align:left;background:none;color:#fff;border:0;padding:10px;border-radius:6px}nav button[aria-current=true]{background:#ffffff26}
+main{padding:28px;max-width:820px;width:100%}input,textarea,select{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);margin:4px 0 12px}
+button{font:inherit;cursor:pointer}.go{background:var(--go);color:#fff;border:0;padding:9px 18px;border-radius:6px;margin-right:8px}
+.row{background:var(--card);border-left:4px solid var(--go);padding:12px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+section[hidden]{display:none}:focus-visible{outline:3px solid #e0a100}@media(max-width:650px){body{display:block}main{padding:16px}nav button{display:inline-block;width:auto}}
+</style>
+<nav><h1>Operations desk</h1><div id="tabs"></div></nav>
+<main><label>API key<input id="key" type="password" placeholder="The APP_API_KEY from your .env"></label>
+<section data-t="Ask policies"><h2>Ask policies</h2><textarea id="q">How many days of annual leave do employees get?</textarea><button class="go" onclick="chat()">Ask</button></section>
+<section data-t="Triage ticket"><h2>Triage ticket</h2><textarea id="t">Urgent: I was charged twice, $45.00 on 2026-12-01</textarea><button class="go" onclick="send('/predict/ticket',{text:t.value})">Classify ticket</button></section>
+<section data-t="Churn risk"><h2>Churn risk</h2><label>Tenure (months)<input id="a" type="number" value="4"></label><label>Monthly spend<input id="b" type="number" value="90"></label><label>Tickets<input id="c" type="number" value="5"></label><label>Plan<select id="p"><option>basic</option><option>pro</option><option>enterprise</option></select></label>
+<button class="go" onclick="send('/predict/churn',{tenure_months:+a.value,monthly_spend:+b.value,tickets:+c.value,plan:p.value})">Predict</button></section>
+<section data-t="Run agent"><h2>Run agent</h2><textarea id="g">Check churn risk for customer 12 and email them</textarea><button class="go" onclick="run()">Run</button></section>
+<div id="out" aria-live="polite"></div></main>
+<script>
+const $=id=>document.getElementById(id),S=[...document.querySelectorAll('section')];
+function show(i){S.forEach((s,j)=>{s.hidden=i!=j;$('tabs').children[j].setAttribute('aria-current',i==j)});$('out').textContent=''}
+S.forEach((s,i)=>{const n=document.createElement('button');n.textContent=s.dataset.t;n.onclick=()=>show(i);$('tabs').append(n)});show(0);
+function fmt(v,pad=''){if(v===null||typeof v!='object')return String(v);const e=Object.entries(v);if(!e.length)return 'none';
+return e.map(([k,w])=>{const n=Array.isArray(v)?'-':k.replaceAll('_',' ')+':';return w!==null&&typeof w=='object'&&Object.keys(w).length?pad+n+'\n'+fmt(w,pad+'   '):pad+n+' '+fmt(w)}).join('\n')}
+function row(x){const d=document.createElement('div');d.className='row';d.textContent=typeof x=='string'?x:fmt(x);$('out').append(d);return d}
+async function api(u,body){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json','x-api-key':$('key').value},body:JSON.stringify(body)});
+if(!r.ok){const e=await r.json();row('Request failed: '+JSON.stringify(e.detail));throw 0}return r}
+async function send(u,b){$('out').textContent='';row(await(await api(u,b)).json())}
+async function chat(){$('out').textContent='';const r=await api('/chat',{text:$('q').value}),d=row(''),rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{value,done}=await rd.read();if(done)break;d.textContent+=dec.decode(value,{stream:true})}}
+async function run(){$('out').textContent='';const j=await(await api('/agent/run',{text:$('g').value})).json();if(j.blocked)return row(j.blocked);if(!j.steps.length)return row('No tool matched. Try naming a customer number.');
+for(const s of j.steps){const d=row(s),id=s.observation&&s.observation.pending_action;if(!id)continue;d.append(document.createElement('br'));
+for(const[l,v]of[['Approve',true],['Reject',false]]){const n=document.createElement('button');n.className='go';n.textContent=l;n.onclick=async()=>{d.querySelectorAll('button').forEach(x=>x.disabled=true);row(await(await api('/agent/approve/'+id,{approve:v})).json())};d.append(n)}}}
+</script>
