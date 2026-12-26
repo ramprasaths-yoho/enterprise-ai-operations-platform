@@ -1,0 +1,8 @@
+.env
+*.db
+__pycache__/
+.pytest_cache/
+charts/
+
+.venv/
+windows_test.txt
