@@ -1,0 +1,1 @@
+Security policy. Passwords must be at least 12 characters. Report phishing to the security team immediately.
